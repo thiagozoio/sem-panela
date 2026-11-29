@@ -191,6 +191,7 @@ export default async function HowToPage() {
               <li>Se o organizador já tinha te cadastrado, escolha seu nome na lista. Assim você fica com a sua mensalidade e o seu histórico.</li>
               <li>
                 Se não estiver na lista, marque <strong>Não estou na lista</strong>, confira o nome e toque em <strong>Entrar na pelada</strong>.
+                Se já tiver alguém com o mesmo nome, o app pede para escolher o nome na lista ou usar outro (com o sobrenome, por exemplo).
               </li>
             </List>
             <Shot src="jog-convite" alt="Tela do convite para entrar na pelada" />
@@ -276,6 +277,10 @@ export default async function HowToPage() {
               </li>
               <li>
                 Para dividir a organização, abra o jogador e toque em <strong>Tornar organizador</strong>.
+              </li>
+              <li>
+                Entrou a pessoa errada no nome de alguém? Abra o jogador e toque em <strong>Desligar conta</strong>. O histórico continua com
+                o jogador; depois mande um acesso novo.
               </li>
             </List>
             <Shot src="org-jogadores" alt="Lista de jogadores" />
@@ -488,6 +493,14 @@ export default async function HowToPage() {
             <Faq q="Os outros jogadores veem o meu nível?">Não. O nível só aparece para os organizadores e serve para equilibrar o sorteio.</Faq>
             <Faq q="Quero passar a organização para outra pessoa.">
               Em Jogadores, abra a pessoa e toque em Tornar organizador. Depois, abra o seu nome e toque em Deixar de ser organizador.
+            </Faq>
+            <Faq q="Abri o link de acesso de um jogador no meu celular e agora estou entrando como ele.">
+              Em Jogadores, abra esse jogador e toque em Desligar conta. Quem estava entrando com ele sai do app, e presenças, pagamentos,
+              gols e pontos continuam com o jogador. Depois mande um acesso novo pelo WhatsApp para a pessoa certa.
+            </Faq>
+            <Faq q="Ficaram dois jogadores com o mesmo nome.">
+              No que sobrou, toque primeiro em Desligar conta e depois em Tirar do grupo. Quem usava esse cadastro entra de novo pelo convite e
+              escolhe o nome certo na lista.
             </Faq>
           </div>
         </Section>
