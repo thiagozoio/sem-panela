@@ -32,6 +32,7 @@ import { applyLiveGoal, liveOpenForPlayers, type LiveState, type LiveTarget } fr
 import { formatOf, hasRounds, reachedLimit, roundGoalsOf, type Round } from "@/lib/rounds";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { undoErrorMessage } from "@/lib/history";
+import { sameNameTaken } from "@/lib/names";
 import type { Attendance, FixedTeam, Game, GameGoal, Match, Member, MemberKind, Position } from "@/lib/types";
 
 // As permissões (só o organizador, grupo com assinatura em dia, o próprio jogador na presença)
@@ -800,6 +801,12 @@ async function savePhone(supabase: Client, groupId: string, memberId: string, ph
   else if (phone) await supabase.from("member_contacts").insert({ member_id: memberId, group_id: groupId, phone });
 }
 
+/** Outro jogador do grupo já tem esse nome (sem diferença de maiúsculas e acentos)? */
+async function nameTaken(supabase: Awaited<ReturnType<typeof createClient>>, groupId: string, name: string, exceptId?: string) {
+  const { data } = await supabase.from("members").select("id, name, active, guest").eq("group_id", groupId);
+  return sameNameTaken(name, data ?? [], exceptId);
+}
+
 export async function addMember(fd: FormData) {
   const groupId = str(fd, "group_id");
   const supabase = await createClient();
@@ -814,6 +821,7 @@ export async function addMember(fd: FormData) {
   }
   const fields = memberFields(fd);
   if (!fields.name) return;
+  if (await nameTaken(supabase, groupId, fields.name)) redirect(`/g/${groupId}/jogadores?nome=${encodeURIComponent(fields.name)}`);
   const { data } = await supabase.from("members").insert({ group_id: groupId, ...fields }).select("id").single();
   if (data) {
     await saveExempt(supabase, groupId, data.id, fd);
@@ -829,6 +837,9 @@ export async function updateMember(fd: FormData) {
   const supabase = await createClient();
   const fields = memberFields(fd);
   if (!fields.name) return;
+  if (await nameTaken(supabase, groupId, fields.name, memberId)) {
+    redirect(`/g/${groupId}/jogadores?nome=${encodeURIComponent(fields.name)}`);
+  }
   await supabase.from("members").update(fields).eq("id", memberId).eq("group_id", groupId);
   await saveExempt(supabase, groupId, memberId, fd);
   await saveSkill(supabase, groupId, memberId, clampInt(str(fd, "skill"), 1, 5, 3));
@@ -1317,6 +1328,23 @@ export async function undoChange(_prev: UndoState, fd: FormData): Promise<UndoSt
   const supabase = await createClient();
   const { error } = await supabase.rpc("undo_change", { p_change_id: str(fd, "change_id") });
   if (error) return { error: undoErrorMessage(error.message) };
+  refresh();
+  return { ok: true };
+}
+
+export type UnlinkState = { ok?: boolean; error?: string };
+
+/**
+ * Desliga a conta (login) do cadastro do jogador. O histórico fica no cadastro; ele volta a
+ * aparecer como "sem conta", no convite, e pode receber um link pessoal novo.
+ */
+export async function unlinkAccount(_prev: UnlinkState, fd: FormData): Promise<UnlinkState> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("unlink_member_account", { p_member_id: str(fd, "member_id") });
+  if (error) {
+    if (error.message.includes("organizador:")) return { error: "Tire de organizador antes de desligar a conta." };
+    return { error: "Não deu para desligar. Se a assinatura venceu, o grupo está só leitura." };
+  }
   refresh();
   return { ok: true };
 }

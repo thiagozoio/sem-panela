@@ -11,6 +11,7 @@ import { apartRules } from "@/lib/apart";
 import { addApartRule, addMember, removeApartRule, setMemberActive, updateMember } from "../actions";
 import { AccessLinkButton } from "./access-link-button";
 import { OrganizerButton } from "./organizer-button";
+import { UnlinkButton } from "./unlink-button";
 
 export const metadata: Metadata = { title: "Jogadores" };
 
@@ -71,8 +72,10 @@ function MemberFields({ member, sport, isNew = false }: { member?: Member; sport
   );
 }
 
-export default async function PlayersPage({ params }: PageProps<"/g/[id]/jogadores">) {
+export default async function PlayersPage({ params, searchParams }: PageProps<"/g/[id]/jogadores">) {
   const { id } = await params;
+  const { nome } = await searchParams;
+  const repeated = typeof nome === "string" ? nome.slice(0, 60) : "";
   const { supabase, group, members, me, isOrganizer, readOnly } = await getGroupContext(id);
   // Convidados de um jogo só não entram na lista de jogadores do grupo.
   const active = members.filter((m) => m.active && !m.guest);
@@ -86,6 +89,12 @@ export default async function PlayersPage({ params }: PageProps<"/g/[id]/jogador
 
   return (
     <div className="space-y-4">
+      {repeated && canEdit && (
+        <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">
+          Já tem um jogador chamado <b>{repeated}</b> no grupo. Use um nome diferente (por exemplo com o sobrenome) para não
+          ficar dois iguais.
+        </p>
+      )}
       <Card className="space-y-2">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold">Jogadores ({active.length})</h2>
@@ -121,7 +130,18 @@ export default async function PlayersPage({ params }: PageProps<"/g/[id]/jogador
                   )}
                   <div className="mt-2 rounded-xl bg-neutral-50 p-3">
                     {m.user_id ? (
-                      <OrganizerButton memberId={m.id} isOrganizer={m.is_organizer} isMe={m.id === me?.id} />
+                      <div className="space-y-3">
+                        <OrganizerButton memberId={m.id} isOrganizer={m.is_organizer} isMe={m.id === me?.id} />
+                        {m.is_organizer ? (
+                          m.id !== me?.id && (
+                            <p className="text-xs text-neutral-500">
+                              Entrou a pessoa errada nesse nome? Tire de organizador e depois desligue a conta.
+                            </p>
+                          )
+                        ) : (
+                          <UnlinkButton memberId={m.id} memberName={m.name} />
+                        )}
+                      </div>
                     ) : (
                       <p className="text-xs text-neutral-500">Para virar organizador, a pessoa precisa entrar primeiro (pelo convite ou pelo acesso acima).</p>
                     )}
