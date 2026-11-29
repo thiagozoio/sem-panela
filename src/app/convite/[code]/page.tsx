@@ -23,6 +23,7 @@ async function join(formData: FormData) {
     p_name: String(formData.get("name") ?? "").trim().slice(0, 60) || "Jogador",
     p_member_id: claim && claim !== "novo" ? claim : null,
   });
+  if (error?.message.includes("nome repetido")) redirect(`/convite/${code}?erro=nome`);
   if (error || !data) redirect(`/convite/${code}?erro=1`);
   (await cookies()).delete(INVITE_COOKIE);
   redirect(`/g/${data}`);
@@ -49,7 +50,15 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/c
       <PageHeader title={data.group_name} subtitle="Você foi convidado para essa pelada." />
       <Card>
         <form action={join} className="space-y-4">
-          {erro && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">Não deu para entrar. Tente de novo.</p>}
+          {erro === "nome" ? (
+            <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">
+              Já tem um jogador com esse nome nesta pelada. Se é você, escolha seu nome na lista
+              {data.unclaimed.length > 0 ? " acima" : " (ou peça para o organizador liberar)"}. Se não é, use um nome
+              diferente, por exemplo com o sobrenome.
+            </p>
+          ) : (
+            erro && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">Não deu para entrar. Tente de novo.</p>
+          )}
           <input type="hidden" name="code" value={code} />
           {data.unclaimed.length > 0 && (
             <fieldset className="space-y-2">
