@@ -20,6 +20,8 @@ export const viewport: Viewport = {
   themeColor: "#13693a",
   width: "device-width",
   initialScale: 1,
+  // Deixa o app usar a área perto da barrinha do iPhone (a barra de menu de baixo usa safe-area-inset-bottom).
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
