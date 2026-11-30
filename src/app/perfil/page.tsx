@@ -13,6 +13,8 @@ import { isLinkEmail } from "@/lib/player-link";
 import { pushEnabled, VAPID_PUBLIC_KEY } from "@/lib/push";
 import { PasswordForm } from "./password-form";
 import { APP_NAME } from "@/lib/brand";
+import { BirthdayFields } from "@/components/birthday-fields";
+import { birthdayOf, parseBirthday } from "@/lib/birthday";
 
 export const metadata: Metadata = { title: "Perfil" };
 
@@ -25,6 +27,11 @@ async function saveProfile(formData: FormData) {
   if (!session) redirect("/login");
   const supabase = await createClient();
   await supabase.from("profiles").update({ name }).eq("id", session.id);
+  // Aniversário: vale para todas as peladas da pessoa (sem a migração 20261130000000 não faz nada).
+  if (formData.has("birth_day")) {
+    const b = parseBirthday(formData.get("birth_day"), formData.get("birth_month"));
+    await supabase.rpc("set_my_birthday", { p_day: b?.day ?? null, p_month: b?.month ?? null });
+  }
   refresh();
   redirect(next);
 }
@@ -42,6 +49,15 @@ export default async function ProfilePage({ searchParams }: PageProps<"/perfil">
     const meta = data?.claims?.user_metadata as { full_name?: string; name?: string } | undefined;
     suggested = (meta?.full_name ?? meta?.name ?? "").slice(0, 60);
   }
+  // Aniversário fica no cadastro de jogador: só aparece para quem já está em alguma pelada.
+  const { data: memberRows, error: birthdayError } = await (await createClient())
+    .from("members")
+    .select("birth_day, birth_month")
+    .eq("user_id", user.id)
+    .order("birth_day", { ascending: true, nullsFirst: false })
+    .limit(1);
+  const showBirthday = !birthdayError && !!memberRows?.length;
+  const birthday = memberRows?.[0] ? birthdayOf(memberRows[0]) : null;
 
   return (
     <AppShell admin={user.isAdmin}>
@@ -52,6 +68,15 @@ export default async function ProfilePage({ searchParams }: PageProps<"/perfil">
           <Field label="Nome ou apelido">
             <Input name="name" defaultValue={suggested} placeholder="Ex.: Juninho" maxLength={60} required autoFocus={!wantsPassword || !user.name} />
           </Field>
+          {showBirthday && (
+            <div id="aniversario" className="scroll-mt-20">
+              <BirthdayFields
+                value={birthday}
+                label="Aniversário (opcional)"
+                hint="Só dia e mês, sem o ano. A turma vê na semana do seu aniversário e recebe um aviso no dia para mandar os parabéns."
+              />
+            </div>
+          )}
           <SubmitButton className="w-full">Salvar</SubmitButton>
         </form>
       </Card>

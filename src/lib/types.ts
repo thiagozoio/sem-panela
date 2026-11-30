@@ -53,6 +53,9 @@ export type Member = {
   exempt?: boolean;
   /** Convidado de um jogo só: fica fora de Jogadores e dos pendentes. Antes da migração 20261103000000 vem vazio. */
   guest?: boolean;
+  /** Aniversário (só dia e mês). Antes da migração 20261130000000 vem vazio. */
+  birth_day?: number | null;
+  birth_month?: number | null;
   created_at: string;
 };
 

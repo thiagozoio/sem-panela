@@ -8,12 +8,14 @@ import {
   SUBSCRIPTION_REMINDER_DAYS,
 } from "@/lib/notifications";
 import { pushEnabled, sendPush } from "@/lib/push";
+import { birthdayOf, isBirthdayToday, joinNames } from "@/lib/birthday";
 import { subscriptionState } from "@/lib/subscription";
 import { createAdminClient, type AdminClient } from "@/lib/supabase/admin";
 import { isCanceled, type Attendance, type Game, type Group, type Member } from "@/lib/types";
 
 // Rotina diária da Vercel (vercel.json, 10h de Brasília): lembrete de pelada hoje/amanhã para
-// quem não respondeu, mensalidade em aberto no dia 5 e aviso de assinatura vencendo ao organizador.
+// quem não respondeu, mensalidade em aberto no dia 5, aviso de assinatura vencendo ao organizador
+// e aniversariantes do dia (parabéns para a pessoa e aviso para a turma).
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -28,7 +30,7 @@ export async function GET(request: Request) {
 
   const today = todayInBrazil();
   const { data: groups } = await admin.from("groups").select("*").returns<Group[]>();
-  const counts = { jogos: 0, mensalidades: 0, assinaturas: 0 };
+  const counts = { jogos: 0, mensalidades: 0, assinaturas: 0, aniversarios: 0 };
   // Cartão no Asaas cobra sozinho no vencimento: sem lembrete antes (só se atrasar).
   const { data: cards } = await admin
     .from("billing_accounts")
@@ -47,6 +49,7 @@ export async function GET(request: Request) {
       const { data } = await admin.from("members").select("*").eq("group_id", group.id).eq("active", true).returns<Member[]>();
       const members = data ?? [];
       counts.jogos += await gameReminders(admin, group, members, today);
+      counts.aniversarios += await birthdayReminders(admin, group, members, today);
       if (Number(today.slice(8, 10)) === MONTHLY_FEE_REMINDER_DAY && group.monthly_fee_cents > 0) {
         counts.mensalidades += await monthlyFeeReminder(admin, group, members, today);
       }
@@ -75,6 +78,24 @@ async function gameReminders(admin: AdminClient, group: Group, members: Member[]
     sent += await sendPush(userIds, notify.gameReminder(group.id, group.name, startsAt, when), admin);
   }
   return sent;
+}
+
+async function birthdayReminders(admin: AdminClient, group: Group, members: Member[], today: string) {
+  const people = members.filter((m) => !m.guest && isBirthdayToday(birthdayOf(m), today));
+  if (!people.length) return 0;
+  const birthdayUsers = new Map(people.filter((m) => m.user_id).map((m) => [m.user_id!, m.name]));
+  const toGroup = notify.birthdayToGroup(group.id, group.name, joinNames(people.map((m) => m.name)), people.length);
+  const userIds = members.filter((m) => !m.guest && m.user_id).map((m) => m.user_id!);
+  return sendPush(
+    userIds,
+    (userId) => {
+      const name = birthdayUsers.get(userId);
+      if (!name) return toGroup;
+      // Aniversariante recebe os parabéns; se mais alguém faz aniversário no mesmo dia, ele não precisa do aviso da turma.
+      return notify.birthdayToYou(group.id, group.name, name);
+    },
+    admin,
+  );
 }
 
 async function monthlyFeeReminder(admin: AdminClient, group: Group, members: Member[], today: string) {

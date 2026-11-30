@@ -240,6 +240,11 @@ export default async function HowToPage() {
               sorteados e quando abrir vaga. No iPhone, os avisos só funcionam com o app instalado na Tela de Início.
             </p>
             <p>
+              Coloque também o seu <strong>aniversário</strong> no Perfil (só dia e mês, sem o ano). Na semana do aniversário aparece o card{" "}
+              <strong>🎂 Semana de aniversário</strong> na aba Jogo, e no dia a turma recebe um aviso com o botão para mandar os parabéns no
+              WhatsApp. O organizador também pode colocar a data em <strong>Jogadores › editar</strong>.
+            </p>
+            <p>
               Joga em mais de uma pelada? Toque em <strong>{APP_NAME}</strong> no topo para ver todas. O botão 🌓 troca entre tema claro e
               escuro.
             </p>
