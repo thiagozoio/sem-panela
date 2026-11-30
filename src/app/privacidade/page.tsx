@@ -22,7 +22,7 @@ export default function PrivacyPage() {
     <main className="mx-auto w-full max-w-xl flex-1 px-4 py-10">
       <Link href="/" className="text-sm text-pitch-700">← {APP_NAME}</Link>
       <h1 className="mt-2 text-2xl font-extrabold text-pitch-900">Política de privacidade</h1>
-      <p className="mb-6 text-sm text-neutral-500">Atualizada em 28 de outubro de 2026.</p>
+      <p className="mb-6 text-sm text-neutral-500">Atualizada em 30 de novembro de 2026.</p>
       <Card className="space-y-6">
         <Section title={`O que é o ${APP_NAME}`}>
           <p>
@@ -51,6 +51,11 @@ export default function PrivacyPage() {
             <li>
               <strong>Estatísticas de uso:</strong> contagem anônima de visitas às páginas (Vercel Web Analytics), sem
               cookies de rastreamento nem identificação pessoal.
+            </li>
+            <li>
+              <strong>Aparelho:</strong> o tipo de aparelho e de navegador que você usa (por exemplo, &quot;iPhone, Safari,
+              app instalado&quot;) e a data do último acesso, para sabermos em quais aparelhos testar o app. Não guardamos
+              o modelo, a localização nem outros dados do aparelho.
             </li>
           </ul>
         </Section>

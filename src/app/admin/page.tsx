@@ -5,8 +5,9 @@ import { AppShell } from "@/components/app-shell";
 import { Badge, Button, Card, Input, PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { addMonths, formatDay, todayInBrazil } from "@/lib/format";
+import { addMonths, daysBetween, formatDay, todayInBrazil } from "@/lib/format";
 import { subscriptionState } from "@/lib/subscription";
+import { deviceLabel, devicesByPerson, summarizeDevices, type DeviceRow, type Tally } from "@/lib/device";
 
 export const metadata: Metadata = { title: "Admin" };
 
@@ -53,11 +54,14 @@ export default async function AdminPage() {
   if (!user.isAdmin) notFound();
   const supabase = await createClient();
   // admin_usage/admin_group_activity vêm da migration 20261021; sem ela, o painel some.
-  const [{ data }, { data: usageRows }, { data: activityRows }] = await Promise.all([
-    supabase.rpc("admin_list_groups"),
-    supabase.rpc("admin_usage"),
-    supabase.rpc("admin_group_activity"),
-  ]);
+  // admin_devices vem da migration 20261130180000; sem ela, o card de aparelhos some.
+  const [{ data }, { data: usageRows }, { data: activityRows }, { data: deviceData, error: deviceError }] =
+    await Promise.all([
+      supabase.rpc("admin_list_groups"),
+      supabase.rpc("admin_usage"),
+      supabase.rpc("admin_group_activity"),
+      supabase.rpc("admin_devices"),
+    ]);
   const groups = (data ?? []) as AdminGroup[];
   const usage = (usageRows as Usage[] | null)?.[0];
   const activityList = (activityRows ?? []) as Activity[];
@@ -65,6 +69,11 @@ export default async function AdminPage() {
   const hasRecent = activityList.some((a) => a.games_30d !== undefined);
   const recent = sumRecent(activityList.filter((a) => !a.from_admin));
   const today = todayInBrazil();
+  const deviceRows = ((deviceData ?? []) as DeviceRow[]).filter(
+    (d) => !d.from_admin && daysBetween(todayInBrazil(new Date(d.last_seen_at)), today) <= 30,
+  );
+  const devices = summarizeDevices(deviceRows);
+  const people = devicesByPerson(deviceRows);
   const paying = groups.filter((g) => subscriptionState(g.paid_until, today).status !== "read_only").length;
 
   return (
@@ -100,6 +109,46 @@ export default async function AdminPage() {
             <Stat label="Pagamentos marcados" value={recent.payments_30d} />
             <Stat label="Notas dadas" value={recent.ratings_30d} />
           </dl>
+        </Card>
+      )}
+      {!deviceError && (
+        <Card className="space-y-3">
+          <div>
+            <p className="font-semibold">Aparelhos e navegadores</p>
+            <p className="text-sm text-neutral-600">
+              Pessoas que entraram nos últimos 30 dias ({devices.people}), sem contar os admins. Quem usa mais de um
+              aparelho conta em cada um.
+            </p>
+          </div>
+          {devices.people === 0 ? (
+            <p className="text-sm text-neutral-600">Ainda ninguém. Aparece aqui quando os jogadores abrirem o app.</p>
+          ) : (
+            <>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <TallyList title="Sistema" items={devices.os} total={devices.people} />
+                <TallyList title="Navegador" items={devices.browser} total={devices.people} />
+                <TallyList title="Como abre" items={devices.mode} total={devices.people} />
+              </div>
+              <details>
+                <summary className="cursor-pointer text-sm font-medium">Ver por pessoa</summary>
+                <ul className="mt-2 divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
+                  {people.map((p) => (
+                    <li key={p.user_id} className="py-2">
+                      <p className="font-medium">
+                        {p.name || "Sem nome"}
+                        {p.groups && <span className="font-normal text-neutral-600"> · {p.groups}</span>}
+                      </p>
+                      {p.devices.map((d) => (
+                        <p key={`${d.os}-${d.browser}-${d.mode}`} className="text-neutral-600">
+                          {deviceLabel(d)} · {formatDay(todayInBrazil(new Date(d.last_seen_at)))}
+                        </p>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </>
+          )}
         </Card>
       )}
       {groups.map((g) => {
@@ -152,6 +201,24 @@ function Stat({ label, value, hint }: { label: string; value: number; hint?: str
       <dt className="text-sm text-neutral-600">{label}</dt>
       <dd className="text-2xl font-semibold">{value}</dd>
       {hint && <dd className="text-xs text-neutral-600">{hint}</dd>}
+    </div>
+  );
+}
+
+function TallyList({ title, items, total }: { title: string; items: Tally; total: number }) {
+  return (
+    <div>
+      <p className="text-sm text-neutral-600">{title}</p>
+      <ul className="mt-1 space-y-0.5 text-sm">
+        {items.map((i) => (
+          <li key={i.label} className="flex justify-between gap-2">
+            <span>{i.label}</span>
+            <span className="font-semibold">
+              {i.users} <span className="font-normal text-neutral-600">({Math.round((i.users / total) * 100)}%)</span>
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
