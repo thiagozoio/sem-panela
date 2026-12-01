@@ -139,6 +139,26 @@ export const notify = {
     };
   },
 
+  /** Para quem faz aniversário hoje. */
+  birthdayToYou(groupId: string, groupName: string, name: string): PushPayload {
+    return {
+      title: `Feliz aniversário, ${name}! 🎂`,
+      body: `A turma da ${groupName} deseja um dia cheio de alegria e muitos gols. Parabéns! 🎉`,
+      url: groupUrl(groupId),
+      tag: `aniversario-${groupId}`,
+    };
+  },
+
+  /** Para o resto da turma: names já vem junto ("Ana e Beto"). */
+  birthdayToGroup(groupId: string, groupName: string, names: string, count: number): PushPayload {
+    return {
+      title: `${groupName}: aniversário hoje 🎂`,
+      body: `Hoje é aniversário ${count > 1 ? "de" : "do"} ${names}! Toque para mandar os parabéns.`,
+      url: groupUrl(groupId),
+      tag: `aniversario-${groupId}`,
+    };
+  },
+
   broadcast(groupId: string, groupName: string, text: string): PushPayload {
     return { title: groupName, body: text, url: groupUrl(groupId) };
   },

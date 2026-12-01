@@ -8,6 +8,8 @@ import { positionInfo, positionOf, positionOptions, sportOf, type Sport } from "
 import { formatPhone, whatsappTo } from "@/lib/matches";
 import type { Member } from "@/lib/types";
 import { apartRules } from "@/lib/apart";
+import { birthdayOf, formatBirthday } from "@/lib/birthday";
+import { BirthdayFields } from "@/components/birthday-fields";
 import { addApartRule, addMember, removeApartRule, setMemberActive, updateMember } from "../actions";
 import { AccessLinkButton } from "./access-link-button";
 import { OrganizerButton } from "./organizer-button";
@@ -49,6 +51,12 @@ function MemberFields({ member, sport, isNew = false }: { member?: Member; sport
         <Field label="Telefone (WhatsApp)" hint="Opcional. Só os organizadores veem.">
           <Input name="phone" type="tel" inputMode="tel" defaultValue={member?.phone} placeholder="(47) 99999-9999" maxLength={30} />
         </Field>
+      </div>
+      <div className="col-span-2">
+        <BirthdayFields
+          value={member ? birthdayOf(member) : null}
+          hint="Opcional. Só dia e mês. A turma vê na semana do aniversário. O jogador também pode colocar no Perfil."
+        />
       </div>
       <div className="col-span-2">
         <Field label="Tipo">
@@ -264,12 +272,14 @@ export default async function PlayersPage({ params, searchParams }: PageProps<"/
 
 function PlayerSummary({ member, sport, showSkill }: { member: Member; sport: Sport; showSkill: boolean }) {
   const position = positionInfo(sport, member.position);
+  const birthday = birthdayOf(member);
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <span className="font-medium">{member.name}</span>
       {position && <Badge tone={position.value === "goleiro" ? "amber" : "neutral"}>{position.label.toLowerCase()}</Badge>}
       <Badge tone={member.kind === "avulso" ? "neutral" : "green"}>{KIND_LABEL[member.kind] ?? member.kind}</Badge>
       {member.exempt && <Badge tone="amber">isento</Badge>}
+      {birthday && <span className="text-xs text-neutral-500" title="Aniversário">🎂 {formatBirthday(birthday)}</span>}
       {member.is_organizer && <Badge>organizador</Badge>}
       {!member.user_id && <Badge>sem conta</Badge>}
       {showSkill && <span className="text-amber-600">{"★".repeat(member.skill)}</span>}
