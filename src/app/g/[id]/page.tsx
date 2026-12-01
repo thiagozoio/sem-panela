@@ -5,7 +5,7 @@ import { SubmitButton } from "@/components/submit";
 import { getGroupContext } from "@/lib/groups";
 import { splitList, type ListEntry } from "@/lib/attendance";
 import { suggestedTeams } from "@/lib/draw";
-import { formatGameDate, hasStarted, monthOf } from "@/lib/format";
+import { formatGameDate, hasStarted, monthOf, todayInBrazil } from "@/lib/format";
 import { guestTeams, withGuestTeams } from "@/lib/fixed-teams";
 import { canceledMessage, listMessage, teamNames, teamsMessage } from "@/lib/messages";
 import { byPosition, positionInfo, positionOptions, sportOf, type Sport } from "@/lib/sports";
@@ -23,6 +23,9 @@ import { formatOf } from "@/lib/rounds";
 import { opponentOf } from "@/lib/matches";
 import { OpponentForm } from "./opponent-form";
 import { CancelGameForm, RestoreGameForm } from "./cancel-game";
+import { BirthdayCard } from "./birthday-card";
+import { BirthdayPrompt } from "./birthday-prompt";
+import { birthdaysThisWeek } from "@/lib/birthday";
 
 export default async function GamePage({ params, searchParams }: PageProps<"/g/[id]">) {
   const { id } = await params;
@@ -108,6 +111,12 @@ export default async function GamePage({ params, searchParams }: PageProps<"/g/[
     </>
   );
 
+  // Semana de aniversário: card na aba Jogo (o aviso no celular sai no dia, pela rotina diária).
+  const birthdays = birthdaysThisWeek(members, todayInBrazil());
+  const birthdayCard = <BirthdayCard entries={birthdays} me={me} groupName={group.name} />;
+  // Convite para colocar o próprio aniversário (null = migração rodada e ainda não informou).
+  const birthdayPrompt = me && !me.guest && me.birth_day === null && <BirthdayPrompt groupId={group.id} />;
+
   const lastGameCard = lastGame && (
     <Link
       href={`/g/${group.id}/jogos/${lastGame.id}`}
@@ -145,6 +154,7 @@ export default async function GamePage({ params, searchParams }: PageProps<"/g/[
           )}
           {isOrganizer && !readOnly && <RestoreGameForm groupId={group.id} gameId={game.id} push={push} />}
         </Card>
+        {birthdayCard}
         {lastGameCard}
       </div>
     );
@@ -215,6 +225,9 @@ export default async function GamePage({ params, searchParams }: PageProps<"/g/[
       </Card>
 
       {me && plays(me) && push && <PushToggle publicKey={VAPID_PUBLIC_KEY} variant="prompt" />}
+
+      {birthdayCard}
+      {birthdayPrompt}
 
       {lastGameCard}
 

@@ -4,6 +4,7 @@ import { signOut } from "@/app/login/actions";
 import { ThemeToggle } from "./theme-toggle";
 import { BrandName } from "./brand-mark";
 import { AnnouncementBanner } from "./announcement-banner";
+import { DeviceBeacon } from "./device-beacon";
 
 export function AppShell({ children, admin = false }: { children: ReactNode; admin?: boolean }) {
   return (
@@ -27,6 +28,7 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
         <AnnouncementBanner />
         {children}
       </main>
+      <DeviceBeacon />
     </div>
   );
 }

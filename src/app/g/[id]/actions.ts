@@ -33,6 +33,7 @@ import { formatOf, hasRounds, reachedLimit, roundGoalsOf, type Round } from "@/l
 import { createAdminClient } from "@/lib/supabase/admin";
 import { undoErrorMessage } from "@/lib/history";
 import { sameNameTaken } from "@/lib/names";
+import { parseBirthday } from "@/lib/birthday";
 import type { Attendance, FixedTeam, Game, GameGoal, Match, Member, MemberKind, Position } from "@/lib/types";
 
 // As permissões (só o organizador, grupo com assinatura em dia, o próprio jogador na presença)
@@ -777,6 +778,17 @@ async function saveExempt(supabase: Client, groupId: string, memberId: string, f
   await supabase.from("members").update({ exempt: str(fd, "exempt") === "1" }).eq("id", memberId).eq("group_id", groupId);
 }
 
+/** Aniversário (dia e mês). Sem a migração 20261130000000 não faz nada. */
+async function saveBirthday(supabase: Client, groupId: string, memberId: string, fd: FormData) {
+  if (!fd.has("birth_day")) return;
+  const b = parseBirthday(fd.get("birth_day"), fd.get("birth_month"));
+  await supabase
+    .from("members")
+    .update({ birth_day: b?.day ?? null, birth_month: b?.month ?? null })
+    .eq("id", memberId)
+    .eq("group_id", groupId);
+}
+
 function memberFields(fd: FormData) {
   const value = str(fd, "position");
   const position: Position = ALL_POSITIONS.includes(value as Position) ? (value as Position) : "linha";
@@ -825,6 +837,7 @@ export async function addMember(fd: FormData) {
   const { data } = await supabase.from("members").insert({ group_id: groupId, ...fields }).select("id").single();
   if (data) {
     await saveExempt(supabase, groupId, data.id, fd);
+    await saveBirthday(supabase, groupId, data.id, fd);
     await saveSkill(supabase, groupId, data.id, clampInt(str(fd, "skill"), 1, 5, 3));
     await savePhone(supabase, groupId, data.id, str(fd, "phone").slice(0, 30));
   }
@@ -842,6 +855,7 @@ export async function updateMember(fd: FormData) {
   }
   await supabase.from("members").update(fields).eq("id", memberId).eq("group_id", groupId);
   await saveExempt(supabase, groupId, memberId, fd);
+  await saveBirthday(supabase, groupId, memberId, fd);
   await saveSkill(supabase, groupId, memberId, clampInt(str(fd, "skill"), 1, 5, 3));
   await savePhone(supabase, groupId, memberId, str(fd, "phone").slice(0, 30));
   refresh();
