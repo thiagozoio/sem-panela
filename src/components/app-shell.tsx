@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { signOut } from "@/app/login/actions";
 import { ThemeToggle } from "./theme-toggle";
 import { BrandName } from "./brand-mark";
+import { AnnouncementBanner } from "./announcement-banner";
 import { DeviceBeacon } from "./device-beacon";
 
 export function AppShell({ children, admin = false }: { children: ReactNode; admin?: boolean }) {
@@ -23,7 +24,10 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
           </nav>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-xl flex-1 space-y-4 px-4 py-4 pb-16">{children}</main>
+      <main className="mx-auto w-full max-w-xl flex-1 space-y-4 px-4 py-4 pb-16">
+        <AnnouncementBanner />
+        {children}
+      </main>
       <DeviceBeacon />
     </div>
   );

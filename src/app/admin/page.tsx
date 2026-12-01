@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { refresh } from "next/cache";
 import { AppShell } from "@/components/app-shell";
-import { Badge, Button, Card, Input, PageHeader } from "@/components/ui";
+import { Badge, Button, Card, Input, LinkButton, PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { addMonths, daysBetween, formatDay, todayInBrazil } from "@/lib/format";
@@ -78,7 +78,11 @@ export default async function AdminPage() {
 
   return (
     <AppShell admin>
-      <PageHeader title="Admin" subtitle={`${groups.length} grupos · ${paying} ativos`} />
+      <PageHeader
+        title="Admin"
+        subtitle={`${groups.length} grupos · ${paying} ativos`}
+        action={<LinkButton href="/admin/recados" variant="secondary" className="px-3 py-1.5">📣 Recado para todos</LinkButton>}
+      />
       {usage && (
         <Card className="space-y-3">
           <div>
