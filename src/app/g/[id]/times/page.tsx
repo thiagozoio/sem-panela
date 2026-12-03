@@ -3,6 +3,8 @@ import { regularPlayer } from "@/lib/members";
 import { Button, Card, Input, Select } from "@/components/ui";
 import { MonthNav } from "@/components/month-nav";
 import { SubmitButton } from "@/components/submit";
+import { ShareButtons } from "@/components/share";
+import { fixedTeamsMessage } from "@/lib/messages";
 import { getGroupContext } from "@/lib/groups";
 import { addMonths, monthLabel, monthParam } from "@/lib/format";
 import { byPosition, positionInfo, sportOf } from "@/lib/sports";
@@ -152,6 +154,28 @@ export default async function FixedTeamsPage({ params, searchParams }: PageProps
               );
             })}
           </div>
+
+          {isOrganizer && (
+            <Card className="space-y-2">
+              <h3 className="font-semibold">Mandar os times do mês</h3>
+              <p className="text-xs text-neutral-500">Vai a lista completa de cada time, de quem confirmou ou não para o jogo.</p>
+              <ShareButtons
+                label="Mandar times no WhatsApp"
+                text={fixedTeamsMessage(
+                  group.name,
+                  monthLabel(month),
+                  teams.map((t) => ({
+                    name: t.name,
+                    players: t.member_ids
+                      .map((mid) => byId.get(mid))
+                      .filter((m): m is Member => !!m && m.active && !m.guest)
+                      .map((m) => ({ member_id: m.id, name: m.name, position: m.position })),
+                  })),
+                  sport,
+                )}
+              />
+            </Card>
+          )}
 
           {canEdit && withoutTeam.length > 0 && (
             <Card className="space-y-2">
