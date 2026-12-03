@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canceledMessage, listMessage, teamNames } from "../messages";
+import { canceledMessage, listMessage, teamNames, fixedTeamsMessage } from "../messages";
 import type { ListEntry } from "../attendance";
 import type { Member } from "../types";
 
@@ -63,5 +63,19 @@ describe("canceledMessage", () => {
 
   it("sem motivo não escreve a linha do motivo", () => {
     expect(canceledMessage("Pelada", "2026-11-26T22:00:00Z", "", "x")).not.toContain("Motivo");
+  });
+});
+
+describe("fixedTeamsMessage", () => {
+  it("lista todos os jogadores de cada time do mês", () => {
+    const text = fixedTeamsMessage("Pelada", "dezembro de 2026", [
+      { name: "Azul", players: [{ member_id: "1", name: "Ana", position: "linha" }, { member_id: "2", name: "Beto", position: "goleiro" }] },
+      { name: "Amarelo", players: [{ member_id: "3", name: "Caio", position: "linha" }] },
+    ], "society");
+    expect(text).toContain("*Pelada*: times do mês");
+    expect(text).toContain("dezembro de 2026");
+    expect(text).toContain("*Azul*");
+    expect(text).toContain("🧤 Beto");
+    expect(text).toContain("Caio");
   });
 });

@@ -74,7 +74,16 @@ function positionSuffix(sport: Sport, position: string): string {
 }
 
 export function teamsMessage(groupName: string, startsAt: string, teams: Team[], sport: Sport): string {
-  const lines = [`${sport === "volei" ? "🏐" : "⚽"} *${groupName}*: times`, formatGameDate(startsAt)];
+  return teamsText(`${sport === "volei" ? "🏐" : "⚽"} *${groupName}*: times`, formatGameDate(startsAt), teams, sport);
+}
+
+/** Times fixos do mês, com todos os jogadores de cada time (confirmados ou não). */
+export function fixedTeamsMessage(groupName: string, monthName: string, teams: Team[], sport: Sport): string {
+  return teamsText(`${sport === "volei" ? "🏐" : "⚽"} *${groupName}*: times do mês`, monthName, teams, sport);
+}
+
+function teamsText(title: string, subtitle: string, teams: Team[], sport: Sport): string {
+  const lines = [title, subtitle];
   for (const t of teams) {
     lines.push("", `*${t.name}*`);
     [...t.players].sort(byPosition(sport)).forEach((p) => {
