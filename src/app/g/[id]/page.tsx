@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Badge, Button, Card, Input, LinkButton } from "@/components/ui";
+import { Badge, Button, Card, Input, LinkButton, Select } from "@/components/ui";
 import { ShareButtons } from "@/components/share";
 import { SubmitButton } from "@/components/submit";
 import { getGroupContext } from "@/lib/groups";
@@ -16,7 +16,7 @@ import { PushToggle } from "@/components/push-toggle";
 import { pushEnabled, VAPID_PUBLIC_KEY } from "@/lib/push";
 import { OrganizerPush } from "./organizer-push";
 import { GuestForm } from "./guest-form";
-import { applyFixedTeams, clearAttendance, clearTeams, drawTeamsAction, removeGuest, setAttendance } from "./actions";
+import { applyFixedTeams, clearAttendance, clearTeams, drawTeamsAction, movePlayerTeam, removeGuest, setAttendance } from "./actions";
 import { plays, regularPlayer } from "@/lib/members";
 import { liveOpenForPlayers } from "@/lib/live";
 import { formatOf } from "@/lib/rounds";
@@ -387,6 +387,39 @@ export default async function GamePage({ params, searchParams }: PageProps<"/g/[
               ))}
             </div>
             <ShareButtons label="Mandar times no WhatsApp" text={teamsMessage(group.name, game.starts_at, game.teams, sport)} />
+            {isOrganizer && !readOnly && game.teams.length > 1 && (
+              <details className="border-t border-neutral-100 pt-3">
+                <summary className="cursor-pointer text-sm font-semibold">Trocar jogador de time</summary>
+                <p className="mt-1 text-xs text-neutral-500">
+                  Acerte o sorteio à mão, por exemplo para pôr o goleiro no time que ficou sem. Depois mande os times de novo no WhatsApp.
+                </p>
+                <ul className="mt-2 divide-y divide-neutral-100 text-sm">
+                  {game.teams.flatMap((t, ti) =>
+                    [...t.players].sort(byPosition(sport)).map((p) => (
+                      <li key={`${p.member_id}-${ti}`} className="flex items-center justify-between gap-2 py-1.5">
+                        <span className="min-w-0 truncate">
+                          {p.position === "goleiro" && sport !== "volei" ? "🧤 " : ""}
+                          {p.name}
+                        </span>
+                        <form action={movePlayerTeam} className="flex shrink-0 items-center gap-1">
+                          {hidden(p.member_id)}
+                          <Select name="team" defaultValue={ti} className="w-32 px-2 py-1.5 text-sm" aria-label={`Time de ${p.name}`}>
+                            {game.teams?.map((o, oi) => (
+                              <option key={o.name} value={oi}>
+                                {o.name}
+                              </option>
+                            ))}
+                          </Select>
+                          <SubmitButton variant="secondary" className="px-3 py-1.5" pendingText="…">
+                            OK
+                          </SubmitButton>
+                        </form>
+                      </li>
+                    )),
+                  )}
+                </ul>
+              </details>
+            )}
           </>
         ) : (
           <p className="text-sm text-neutral-600">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addToTeam, removeFromTeams } from "../guest-team";
+import { addToTeam, moveToTeam, removeFromTeams } from "../guest-team";
 import type { Team } from "../types";
 
 const p = (id: string) => ({ member_id: id, name: id, position: "linha" as const });
@@ -26,5 +26,21 @@ describe("addToTeam", () => {
   });
   it("removeFromTeams tira de todos", () => {
     expect(removeFromTeams(addToTeam(teams, p("g"), "Azul"), "g").flatMap((t) => t.players)).toHaveLength(5);
+  });
+});
+
+describe("moveToTeam", () => {
+  it("leva o jogador para o outro time", () => {
+    const out = moveToTeam(teams, "a", 1);
+    expect(out[0].players.map((x) => x.member_id)).toEqual(["b", "c"]);
+    expect(out[1].players.map((x) => x.member_id)).toEqual(["d", "e", "a"]);
+  });
+  it("mesmo time: continua lá, sem duplicar", () => {
+    const out = moveToTeam(teams, "a", 0);
+    expect(out[0].players.filter((x) => x.member_id === "a")).toHaveLength(1);
+  });
+  it("time inválido ou jogador fora dos times: não muda nada", () => {
+    expect(moveToTeam(teams, "a", 5)).toBe(teams);
+    expect(moveToTeam(teams, "zz", 1)).toBe(teams);
   });
 });

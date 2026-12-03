@@ -305,7 +305,7 @@ export default async function HowToPage() {
           <Step n={5} title="Sorteie times equilibrados (ou use times fixos)">
             <p>
               Escolha quantos times e toque em <strong>Sortear times</strong>. Cada time ganha um goleiro e o resto é distribuído pelo nível e
-              pela posição. Não gostou? Sorteie de novo. Depois, <strong>Mandar times no WhatsApp</strong>.
+              pela posição. Não gostou? Sorteie de novo, ou acerte um jogador à mão em <strong>Trocar jogador de time</strong> (por exemplo, o goleiro no time que ficou sem). Depois, <strong>Mandar times no WhatsApp</strong>.
             </p>
             <p>
               Times que valem o mês todo? Monte na aba <strong>Times</strong> e, no dia, toque em <strong>Usar times fixos</strong>.

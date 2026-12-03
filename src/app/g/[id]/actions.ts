@@ -9,7 +9,7 @@ import { splitList } from "@/lib/attendance";
 import { drawTeams } from "@/lib/draw";
 import { apartPairs } from "@/lib/apart";
 import { guestTeams, teamsFromFixed, toDrawPlayer, withGuestTeams } from "@/lib/fixed-teams";
-import { addToTeam, removeFromTeams } from "@/lib/guest-team";
+import { addToTeam, moveToTeam, removeFromTeams } from "@/lib/guest-team";
 import { addMonths, monthOf, parseMoney } from "@/lib/format";
 import { ALL_POSITIONS, positionOf, sportOf } from "@/lib/sports";
 import { brazilDateTime, cleanOpponent, opponentOf, opponentTeams } from "@/lib/matches";
@@ -383,6 +383,24 @@ export async function applyFixedTeams(fd: FormData) {
   if (!teams) return;
   const { error } = await data.supabase.from("games").update({ teams }).eq("id", gameId);
   if (!error) after(() => notifyTeamsDrawn(groupId, gameId, data.userId));
+  refresh();
+}
+
+/** Troca um jogador de time depois do sorteio (só o organizador; a RLS garante). */
+export async function movePlayerTeam(fd: FormData) {
+  const groupId = str(fd, "group_id");
+  const gameId = str(fd, "game_id");
+  const ctx = await getGroupContext(groupId);
+  if (!ctx.isOrganizer || ctx.readOnly) return;
+  const { data: game } = await ctx.supabase
+    .from("games")
+    .select("teams")
+    .eq("id", gameId)
+    .eq("group_id", groupId)
+    .single<Pick<Game, "teams">>();
+  if (!game?.teams?.length) return;
+  const teams = moveToTeam(game.teams, str(fd, "member_id"), Number.parseInt(str(fd, "team"), 10));
+  if (teams !== game.teams) await ctx.supabase.from("games").update({ teams }).eq("id", gameId);
   refresh();
 }
 
