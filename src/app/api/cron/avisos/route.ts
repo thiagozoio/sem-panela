@@ -10,12 +10,14 @@ import {
 import { pushEnabled, sendPush } from "@/lib/push";
 import { birthdayOf, isBirthdayToday, joinNames } from "@/lib/birthday";
 import { subscriptionState } from "@/lib/subscription";
+import { voteReminders } from "@/lib/vote-reminders";
 import { createAdminClient, type AdminClient } from "@/lib/supabase/admin";
 import { isCanceled, type Attendance, type Game, type Group, type Member } from "@/lib/types";
 
 // Rotina diária da Vercel (vercel.json, 10h de Brasília): lembrete de pelada hoje/amanhã para
 // quem não respondeu, mensalidade em aberto no dia 5, aviso de assinatura vencendo ao organizador
-// e aniversariantes do dia (parabéns para a pessoa e aviso para a turma).
+// e aniversariantes do dia (parabéns para a pessoa e aviso para a turma). Também os lembretes
+// da votação do craque (que rodam de hora em hora em /api/cron/votacao, se estiver ligado).
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -30,7 +32,7 @@ export async function GET(request: Request) {
 
   const today = todayInBrazil();
   const { data: groups } = await admin.from("groups").select("*").returns<Group[]>();
-  const counts = { jogos: 0, mensalidades: 0, assinaturas: 0, aniversarios: 0 };
+  const counts = { jogos: 0, mensalidades: 0, assinaturas: 0, aniversarios: 0, votacao: 0 };
   // Cartão no Asaas cobra sozinho no vencimento: sem lembrete antes (só se atrasar).
   const { data: cards } = await admin
     .from("billing_accounts")
@@ -56,6 +58,11 @@ export async function GET(request: Request) {
     } catch (err) {
       console.error("aviso diário falhou", group.id, err);
     }
+  }
+  try {
+    counts.votacao = await voteReminders(admin);
+  } catch (err) {
+    console.error("lembrete da votação falhou", err);
   }
   return Response.json({ ok: true, ...counts });
 }
