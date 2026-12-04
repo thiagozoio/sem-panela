@@ -159,6 +159,42 @@ export const notify = {
     };
   },
 
+  /**
+   * Depois do jogo: vote no craque e dê as notas. `missing` diz o que falta para a pessoa;
+   * `progress` é o "8 de 14 já votaram".
+   */
+  voteReminder(
+    groupId: string,
+    gameId: string,
+    groupName: string,
+    missing: "tudo" | "craque" | "notas",
+    progress: string,
+  ): PushPayload {
+    const ask =
+      missing === "tudo"
+        ? "Como foi o jogo? Vote no craque e dê as notas da galera."
+        : missing === "craque"
+          ? "Como foi o jogo? Falta você votar no craque."
+          : "Você já votou no craque. Falta dar as notas da galera.";
+    return {
+      title: `${groupName}: quem foi o craque? ⭐`,
+      body: `${ask} ${progress} Só vê o resultado quem votou.`,
+      url: `${groupUrl(groupId)}/jogos/${gameId}`,
+      tag: `votacao-${gameId}`,
+    };
+  },
+
+  /** Último dia da votação do craque, para quem ainda não votou. */
+  voteLastCall(groupId: string, gameId: string, groupName: string, closesAt: string, progress: string): PushPayload {
+    const day = new Intl.DateTimeFormat("pt-BR", { timeZone: TZ, weekday: "long" }).format(new Date(closesAt));
+    return {
+      title: `${groupName}: última chance de votar ⭐`,
+      body: `A votação do craque fecha ${day.replace("-feira", "")} às ${hourOf(closesAt)}. ${progress}`,
+      url: `${groupUrl(groupId)}/jogos/${gameId}`,
+      tag: `votacao-${gameId}`,
+    };
+  },
+
   broadcast(groupId: string, groupName: string, text: string): PushPayload {
     return { title: groupName, body: text, url: groupUrl(groupId) };
   },

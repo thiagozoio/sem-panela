@@ -1,0 +1,32 @@
+name: Lembretes da votação do craque
+
+# De hora em hora (das 9h à 1h de Brasília) chama o site para mandar o lembrete de
+# votar no craque e dar notas logo depois do jogo. O site decide quem recebe e cada
+# lembrete sai uma vez só. Precisa do segredo CRON_SECRET (o mesmo da Vercel).
+# Sem o segredo, não faz nada: o lembrete sai pela rotina diária da Vercel, às 10h.
+on:
+  schedule:
+    - cron: "17 0-4,12-23 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: lembretes-votacao
+  cancel-in-progress: false
+
+jobs:
+  lembrar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      SITE_URL: ${{ vars.SITE_URL || 'https://coletinho.com.br' }}
+    steps:
+      - name: Chamar o site
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "Sem o segredo CRON_SECRET: nada a fazer."
+            exit 0
+          fi
+          curl -fsS --retry 3 --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/votacao"

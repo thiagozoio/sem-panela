@@ -6,15 +6,16 @@ import { RestoreGameForm } from "../../cancel-game";
 import { ShareButtons } from "@/components/share";
 import { SubmitButton } from "@/components/submit";
 import { getGroupContext } from "@/lib/groups";
-import { splitList } from "@/lib/attendance";
 import { formatGameDate, hasStarted, monthOf } from "@/lib/format";
 import { guestTeams, teamsFromFixed, toDrawPlayer, withGuestTeams } from "@/lib/fixed-teams";
 import { positionInfo, positionRank, sportOf } from "@/lib/sports";
 import { outcomes } from "@/lib/standings";
 import { teamColors } from "@/lib/team-colors";
 import { MVP_VOTE_HOURS, bestPlayer, mvpVoteOpen, mvpWinners, ownGoalLabel, ownGoalScorers, rankMvpVotes, rankRatings, resultMessage, scorers } from "@/lib/result";
-import type { Attendance, FixedTeam, Game, GameGoal, Match, Member, MvpSummary, RatingSummary } from "@/lib/types";
+import type { Attendance, FixedTeam, Game, GameGoal, Match, MvpSummary, RatingSummary } from "@/lib/types";
 import { saveLineup, saveMvpVote, saveRatings, saveResult } from "../../actions";
+import { playedMembers, voters } from "@/lib/votes";
+import { VoteProgress } from "./vote-progress";
 import { opponentOf, opponentTeams } from "@/lib/matches";
 import { OpponentForm } from "../../opponent-form";
 import { liveOpenForPlayers } from "@/lib/live";
@@ -32,7 +33,7 @@ export default async function GameResultPage({ params }: PageProps<"/g/[id]/jogo
   const { id, gameId } = await params;
   const { supabase, group, members, me, isOrganizer, readOnly } = await getGroupContext(id);
 
-  const [{ data: gameRow }, { data: goals }, { data: summary }, { data: myRatings }, { data: mvpRows }, { data: myVoteRow }] = await Promise.all([
+  const [{ data: gameRow }, { data: goals }, { data: summary }, { data: myRatings }, { data: mvpRows }, { data: myVoteRow }, { data: progressRows }] = await Promise.all([
     supabase
       .from("games")
       .select("*, attendances(*)")
@@ -49,6 +50,8 @@ export default async function GameResultPage({ params }: PageProps<"/g/[id]/jogo
     me
       ? supabase.from("game_mvp_votes").select("voted_id").eq("game_id", gameId).eq("voter_id", me.id).maybeSingle<{ voted_id: string }>()
       : Promise.resolve({ data: null }),
+    // Quantos já votaram e deram nota. Sem a migração 20261204000000 dá erro e a conta sai dos votos.
+    supabase.rpc("game_vote_progress", { p_game_id: gameId }),
   ]);
   if (!gameRow) notFound();
   const { attendances, ...game } = gameRow;
@@ -64,10 +67,7 @@ export default async function GameResultPage({ params }: PageProps<"/g/[id]/jogo
 
   // Quem jogou: os times do jogo (se teve sorteio) ou a lista de confirmados.
   const byId = new Map(members.map((m) => [m.id, m]));
-  const going = new Set((attendances ?? []).filter((a) => a.going).map((a) => a.member_id));
-  const played: Member[] = game.teams
-    ? game.teams.flatMap((t) => t.players.map((p) => byId.get(p.member_id))).filter((m): m is Member => !!m && going.has(m.id))
-    : splitList(attendances ?? [], members, group.max_players, game.starts_at, group.priority_hours).confirmed.map((e) => e.member);
+  const played = playedMembers(game, attendances ?? [], members, group.max_players, group.priority_hours);
   const iPlayed = !!me && played.some((m) => m.id === me.id);
 
   const nameOf = (mid: string) => byId.get(mid)?.name ?? "?";
@@ -82,11 +82,22 @@ export default async function GameResultPage({ params }: PageProps<"/g/[id]/jogo
   const totalMvpVotes = mvpVotes.reduce((n, v) => n + v.votes, 0);
   const myVote = myVoteRow?.voted_id ?? "";
   const voteOpen = mvpVoteOpen(game.starts_at);
+  const myRating = new Map((myRatings ?? []).map((r) => [r.rated_id, r.rating]));
+
+  // Incentivo: quem jogou só vê o resultado depois de votar (e as médias depois de dar notas).
+  // O organizador sempre vê; depois das 48 horas, todo mundo vê.
+  const canVote = !!me && iPlayed && voteOpen && !readOnly;
+  const hideMvp = canVote && !isOrganizer && !myVote;
+  const hideRatings = canVote && !isOrganizer && myRating.size === 0;
+  const progress = (progressRows as { mvp_voters: number; raters: number }[] | null)?.[0];
+  const voterCount = voters(played).length;
+  const mvpVoters = progress?.mvp_voters ?? totalMvpVotes;
+  const raters = progress?.raters ?? null;
 
   // Craque do jogo: o mais votado pelos jogadores (empate = todos os empatados).
   // Sem nenhum voto, continua valendo a maior média das notas.
-  const winners = mvpWinners(mvpVotes);
-  const best = winners.length ? null : bestPlayer(ranking);
+  const winners = hideMvp ? [] : mvpWinners(mvpVotes);
+  const best = winners.length || hideMvp || hideRatings ? null : bestPlayer(ranking);
   const craque = winners.length
     ? {
         name: winners.map((w) => nameOf(w.member_id)).join(" e "),
@@ -128,7 +139,6 @@ export default async function GameResultPage({ params }: PageProps<"/g/[id]/jogo
   const looseGoals = showRosters ? (goals ?? []).filter((g) => !inChips.has(g.member_id)) : (goals ?? []);
   const goalLines = scorers(looseGoals, nameOf);
   const ownGoalLines = ownGoalScorers(looseGoals, nameOf);
-  const myRating = new Map((myRatings ?? []).map((r) => [r.rated_id, r.rating]));
   const hasResult = !!game.scores?.length || goalList.length > 0 || ownGoalList.length > 0;
   const canEditResult = isOrganizer && !readOnly;
   // Durante o jogo, todo mundo do grupo marca gols ao vivo; depois, só o organizador corrige.
@@ -281,6 +291,11 @@ export default async function GameResultPage({ params }: PageProps<"/g/[id]/jogo
           <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
             ⭐ Craque do jogo: <strong>{craque.name}</strong> ({craque.detail})
           </p>
+        )}
+        {mvpOn && hideMvp && (
+          <a href="#craque" className="block rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            ⭐ Quem foi o craque? <strong className="underline">Vote</strong> para ver o resultado.
+          </a>
         )}
 
         {(hasResult || craque) && (
@@ -464,8 +479,17 @@ export default async function GameResultPage({ params }: PageProps<"/g/[id]/jogo
 
       {mvpOn && (
         <Card className="space-y-3">
-          <h2 className="font-semibold">Votação do craque</h2>
-          {mvpVotes.length > 0 ? (
+          <h2 id="craque" className="scroll-mt-20 font-semibold">
+            Votação do craque
+          </h2>
+          {started && voterCount > 0 && (voteOpen || mvpVoters > 0) && (
+            <VoteProgress done={mvpVoters} total={voterCount} open={voteOpen} verb="votaram" />
+          )}
+          {hideMvp ? (
+            <p className="rounded-xl bg-neutral-50 px-3 py-2 text-sm text-neutral-600">
+              🔒 O resultado aparece assim que você votar. Escolha abaixo quem jogou mais.
+            </p>
+          ) : mvpVotes.length > 0 ? (
             <ol className="space-y-1 text-sm">
               {mvpVotes.map((v, i) => (
                 <li key={v.member_id} className="flex items-center justify-between gap-2">
@@ -484,11 +508,7 @@ export default async function GameResultPage({ params }: PageProps<"/g/[id]/jogo
               {!started ? "A votação abre quando o jogo começar." : voteOpen ? "Ninguém votou ainda." : "Ninguém votou."}
             </p>
           )}
-          {totalMvpVotes > 0 && (
-            <p className="text-xs text-neutral-500">
-              {totalMvpVotes} {totalMvpVotes === 1 ? "pessoa votou" : "pessoas votaram"}. Ninguém sabe quem votou em quem.
-            </p>
-          )}
+          {totalMvpVotes > 0 && !hideMvp && <p className="text-xs text-neutral-500">Ninguém sabe quem votou em quem.</p>}
 
           {started && (
             <p className="text-xs text-neutral-500">
@@ -498,7 +518,7 @@ export default async function GameResultPage({ params }: PageProps<"/g/[id]/jogo
             </p>
           )}
 
-          {me && iPlayed && voteOpen && !readOnly && (
+          {canVote && me && (
             <details open={!myVote} className="border-t border-neutral-100 pt-3">
               <summary className="cursor-pointer font-semibold">
                 {myVote ? `Seu voto: ${nameOf(myVote)} · mudar` : "Votar no craque do jogo"}
@@ -535,7 +555,14 @@ export default async function GameResultPage({ params }: PageProps<"/g/[id]/jogo
 
       <Card className="space-y-3">
         <h2 className="font-semibold">Notas</h2>
-        {ranking.length > 0 ? (
+        {started && raters !== null && voterCount > 0 && (voteOpen || raters > 0) && (
+          <VoteProgress done={raters} total={voterCount} open={voteOpen} verb="deram notas" />
+        )}
+        {hideRatings ? (
+          <p className="rounded-xl bg-neutral-50 px-3 py-2 text-sm text-neutral-600">
+            🔒 As médias aparecem assim que você der suas notas (logo abaixo).
+          </p>
+        ) : ranking.length > 0 ? (
           <ol className="space-y-1 text-sm">
             {ranking.map((r, i) => (
               <li key={r.member_id} className="flex items-center justify-between gap-2">
@@ -554,7 +581,10 @@ export default async function GameResultPage({ params }: PageProps<"/g/[id]/jogo
         ) : (
           <p className="text-sm text-neutral-500">Ninguém deu nota ainda.</p>
         )}
-        <p className="text-xs text-neutral-500">Cada um vê só a média. Ninguém sabe quem deu qual nota.</p>
+        <p className="text-xs text-neutral-500">
+          Cada um vê só a média. Ninguém sabe quem deu qual nota.
+          {voteOpen && started && " Quem jogou vê as médias depois de dar as suas notas."}
+        </p>
       </Card>
 
       {me && iPlayed && started && !readOnly && (

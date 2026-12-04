@@ -19,6 +19,7 @@ import { GuestForm } from "./guest-form";
 import { applyFixedTeams, clearAttendance, clearTeams, drawTeamsAction, movePlayerTeam, removeGuest, setAttendance } from "./actions";
 import { plays, regularPlayer } from "@/lib/members";
 import { liveOpenForPlayers } from "@/lib/live";
+import { mvpVoteOpen } from "@/lib/result";
 import { formatOf } from "@/lib/rounds";
 import { opponentOf } from "@/lib/matches";
 import { OpponentForm } from "./opponent-form";
@@ -76,6 +77,15 @@ export default async function GamePage({ params, searchParams }: PageProps<"/g/[
   ]);
   // Último jogo que aconteceu (jogo cancelado não tem placar para ver).
   const lastGame = (recentGames ?? []).find((g) => !isCanceled(g));
+  // Votação do craque aberta e eu joguei sem votar: o card do último jogo chama para votar.
+  let voteNudge = false;
+  if (lastGame && me && !readOnly && mvpVoteOpen(lastGame.starts_at)) {
+    const [{ data: mine }, { data: myVote, error: voteError }] = await Promise.all([
+      supabase.from("attendances").select("going").eq("game_id", lastGame.id).eq("member_id", me.id).maybeSingle<{ going: boolean }>(),
+      supabase.from("game_mvp_votes").select("voted_id").eq("game_id", lastGame.id).eq("voter_id", me.id).maybeSingle(),
+    ]);
+    voteNudge = !!mine?.going && !voteError && !myVote;
+  }
 
   const list = splitList(attendances ?? [], members, group.max_players, game.starts_at, group.priority_hours);
   const answered = new Set((attendances ?? []).map((a) => a.member_id));
@@ -119,8 +129,10 @@ export default async function GamePage({ params, searchParams }: PageProps<"/g/[
 
   const lastGameCard = lastGame && (
     <Link
-      href={`/g/${group.id}/jogos/${lastGame.id}`}
-      className="flex items-center justify-between gap-2 rounded-2xl bg-surface p-4 text-sm shadow-sm ring-1 ring-black/5"
+      href={`/g/${group.id}/jogos/${lastGame.id}${voteNudge ? "#craque" : ""}`}
+      className={`flex items-center justify-between gap-2 rounded-2xl p-4 text-sm shadow-sm ring-1 ${
+        voteNudge ? "bg-amber-50 ring-amber-200" : "bg-surface ring-black/5"
+      }`}
     >
       <span>
         <span className="block text-xs font-semibold uppercase tracking-wide text-pitch-700">Último jogo</span>
@@ -129,7 +141,9 @@ export default async function GamePage({ params, searchParams }: PageProps<"/g/[
           ? ` · ${lastGame.teams.map((t, i) => `${t.name} ${lastGame.scores?.[i] ?? 0}`).join(" × ")}`
           : ""}
       </span>
-      <span className="whitespace-nowrap font-semibold text-pitch-700">Placar e craque ›</span>
+      <span className={`whitespace-nowrap font-semibold ${voteNudge ? "text-amber-900" : "text-pitch-700"}`}>
+        {voteNudge ? "⭐ Votar no craque ›" : "Placar e craque ›"}
+      </span>
     </Link>
   );
 
