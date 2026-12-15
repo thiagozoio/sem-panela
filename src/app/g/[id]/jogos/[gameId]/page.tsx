@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, Input, Select } from "@/components/ui";
-import { RestoreGameForm } from "../../cancel-game";
+import { CancelGameForm, RestoreGameForm } from "../../cancel-game";
+import { pushEnabled } from "@/lib/push";
 import { ShareButtons } from "@/components/share";
 import { SubmitButton } from "@/components/submit";
 import { getGroupContext } from "@/lib/groups";
@@ -622,6 +623,9 @@ export default async function GameResultPage({ params }: PageProps<"/g/[id]/jogo
         </Card>
       )}
       {me && !iPlayed && started && <p className="text-center text-xs text-neutral-500">Só quem jogou dá nota.</p>}
+
+      {/* Esqueceu de cancelar antes? Dá para cancelar depois, aqui no Resultado. */}
+      {isOrganizer && !readOnly && <CancelGameForm groupId={group.id} gameId={game.id} push={pushEnabled()} past={started} />}
     </div>
   );
 }

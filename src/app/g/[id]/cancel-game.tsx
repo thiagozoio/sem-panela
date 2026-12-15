@@ -7,8 +7,11 @@ import { cancelGame, restoreGame } from "./actions";
 
 type Props = { groupId: string; gameId: string; push: boolean };
 
-/** Organizador: cancelar o jogo (chuva, quadra fechada, pouca gente). */
-export function CancelGameForm({ groupId, gameId, push }: Props) {
+/**
+ * Organizador: cancelar o jogo (chuva, quadra fechada, pouca gente).
+ * `past`: o jogo já passou (cancelando pelo Resultado); o aviso no celular vem desmarcado.
+ */
+export function CancelGameForm({ groupId, gameId, push, past = false }: Props & { past?: boolean }) {
   const [state, action] = useActionState(cancelGame, {});
   return (
     <Card>
@@ -18,8 +21,9 @@ export function CancelGameForm({ groupId, gameId, push }: Props) {
           <input type="hidden" name="group_id" value={groupId} />
           <input type="hidden" name="game_id" value={gameId} />
           <p className="text-neutral-600">
-            A lista fecha, o jogo não conta na tabela e ninguém paga avulso por ele. A presença de quem já confirmou fica
-            guardada: se o jogo voltar, é só desfazer.
+            {past
+              ? "Não teve jogo? Cancelando, ele sai da tabela, da artilharia e do avulso no financeiro. Placar e presenças ficam guardados: se foi engano, é só desfazer."
+              : "A lista fecha, o jogo não conta na tabela e ninguém paga avulso por ele. A presença de quem já confirmou fica guardada: se o jogo voltar, é só desfazer."}
           </p>
           <label className="block">
             <span className="block text-neutral-600">Motivo (opcional)</span>
@@ -27,7 +31,7 @@ export function CancelGameForm({ groupId, gameId, push }: Props) {
           </label>
           {push && (
             <label className="flex items-center gap-2">
-              <input type="checkbox" name="notify" value="1" defaultChecked className="size-4 accent-pitch-700" />
+              <input type="checkbox" name="notify" value="1" defaultChecked={!past} className="size-4 accent-pitch-700" />
               Avisar os jogadores no celular
             </label>
           )}
