@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Fontes e símbolo usados na imagem do card do jogador (lidos do disco na rota da imagem).
+  outputFileTracingIncludes: {
+    "/g/*/card/*/imagem": ["./src/assets/fonts/*.otf", "./public/coletinho-simbolo-128.png"],
+  },
   // O service worker dos avisos precisa ser sempre o mais novo.
   async headers() {
     return [

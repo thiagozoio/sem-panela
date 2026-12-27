@@ -33,6 +33,9 @@ export type Group = {
   game_format?: string;
   /** Gols para acabar uma partida do dia; vazio = sem limite. */
   round_goals?: number | null;
+  /** Escudo (URL pública no Storage) e cor de destaque do card. Antes da migração 20261227000000 vêm vazios. */
+  crest_url?: string | null;
+  accent_color?: string | null;
   created_at: string;
 };
 
@@ -56,6 +59,9 @@ export type Member = {
   /** Aniversário (só dia e mês). Antes da migração 20261130000000 vem vazio. */
   birth_day?: number | null;
   birth_month?: number | null;
+  /** Número da camisa e foto do card do jogador. Antes da migração 20261227000000 vêm vazios. */
+  shirt_number?: number | null;
+  photo_url?: string | null;
   created_at: string;
 };
 
