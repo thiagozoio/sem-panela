@@ -103,6 +103,19 @@ export default async function PlayersPage({ params, searchParams }: PageProps<"/
           ficar dois iguais.
         </p>
       )}
+      {me && !me.guest && (
+        <Link
+          href={`/g/${group.id}/card/${me.id}`}
+          className="flex items-center gap-3 rounded-2xl bg-[#0b0b0d] p-4 text-white shadow-sm ring-1 ring-[#232327]"
+        >
+          <span className="text-2xl">🪪</span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-bold">Meu card de jogador</span>
+            <span className="block text-xs text-white/70">Seus números na pelada, com foto e camisa, para compartilhar.</span>
+          </span>
+          <span className="text-sm font-semibold text-[#facc15]">Ver</span>
+        </Link>
+      )}
       <Card className="space-y-2">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold">Jogadores ({active.length})</h2>
@@ -115,7 +128,12 @@ export default async function PlayersPage({ params, searchParams }: PageProps<"/
                 <details>
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-2">
                     <PlayerSummary member={m} sport={sport} showSkill />
-                    <span className="text-xs text-pitch-700">editar</span>
+                    <span className="flex shrink-0 items-center gap-3 text-xs text-pitch-700">
+                      <Link href={`/g/${group.id}/card/${m.id}`} className="font-semibold">
+                        card
+                      </Link>
+                      editar
+                    </span>
                   </summary>
                   {m.phone && <PhoneLink phone={m.phone} className="mt-2" />}
                   <form action={updateMember} className="mt-3 space-y-3 rounded-xl bg-neutral-50 p-3">
@@ -156,7 +174,10 @@ export default async function PlayersPage({ params, searchParams }: PageProps<"/
                   </div>
                 </details>
               ) : (
-                <PlayerSummary member={m} sport={sport} showSkill={false} />
+                <Link href={`/g/${group.id}/card/${m.id}`} className="flex items-center justify-between gap-2">
+                  <PlayerSummary member={m} sport={sport} showSkill={false} />
+                  <span className="shrink-0 text-xs font-semibold text-pitch-700">ver card</span>
+                </Link>
               )}
             </li>
           ))}

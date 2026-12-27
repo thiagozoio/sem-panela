@@ -8,6 +8,7 @@ import { getGroupContext } from "@/lib/groups";
 import { siteUrl } from "@/lib/site";
 import { SettingsForm } from "./settings-form";
 import { BillingCard } from "./billing-card";
+import { GroupLookForm } from "./group-look-form";
 import { APP_NAME } from "@/lib/brand";
 
 export const metadata: Metadata = { title: "Ajustes" };
@@ -39,6 +40,16 @@ export default async function SettingsPage({ params, searchParams }: PageProps<"
       <Card>
         <SettingsForm group={group} disabled={readOnly} />
       </Card>
+
+      <div id="card" className="scroll-mt-4">
+        <Card className="space-y-3">
+          <div>
+            <h2 className="font-semibold">Escudo e cor da pelada</h2>
+            <p className="text-sm text-neutral-600">Aparecem no card de cada jogador, que a turma pode compartilhar no WhatsApp e no Instagram.</p>
+          </div>
+          <GroupLookForm group={group} disabled={readOnly} />
+        </Card>
+      </div>
 
       <Card className="space-y-3">
         <h2 className="font-semibold">Histórico de alterações</h2>
